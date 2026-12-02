@@ -4,15 +4,17 @@ An interactive dashboard of the bonds publicly issued by the grenke group: matur
 
 ## How it stays up to date
 
-`.github/workflows/deploy.yml` publishes the site on every change and runs every weekday. On the daily run it calls `scripts/update_data.py`, which:
+`.github/workflows/deploy.yml` publishes the site on every change and refreshes the data **once a month, on the first working day after month-end** (06:30 UTC). On that run it calls `scripts/update_data.py`, which:
 
 1. reads grenke's [Issued Bonds page](https://www.grenke.com/en/investor-relations/debt-capital/issued-bonds/) and rewrites `data/bonds.json` if a bond was added or removed;
-2. reads the [ECB daily reference rates](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) into `data/fx.json` (used for EUR equivalents);
+2. takes the [ECB reference rates](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml) of the last fixing of the previous month (month-end) into `data/fx.json` (used for EUR equivalents);
 3. stamps `data/meta.json` with the time of the check.
 
 If the page can't be read or suddenly lists far fewer bonds, the script stops without touching the data and GitHub emails you that the run failed.
 
-To refresh and republish by hand: **Actions → Update data and publish site → Run workflow**. (Settings → Pages → Source must be "GitHub Actions".)
+It then rebuilds `share/grenke-issued-bonds.html` (`scripts/build_share.py`), a single file you can email. Each time someone opens it, it loads the latest `data/*.json` from this repo, so old copies stay current; offline it shows the data it was built with and says "Offline copy".
+
+To refresh and republish by hand: **Actions → Update data and publish site → Run workflow** (a manual run always runs and still uses the previous month-end FX).
 
 ## Files
 
@@ -23,6 +25,8 @@ To refresh and republish by hand: **Actions → Update data and publish site →
 | `data/fx.json` | ECB euro reference rates for the currencies in use |
 | `data/meta.json` | Last check / last change timestamps |
 | `scripts/update_data.py` | The refresh script |
+| `scripts/build_share.py` | Builds the shareable single-file version |
+| `share/grenke-issued-bonds.html` | The shareable file (download it from here to send) |
 
 Amounts are nominal, not market value. Indicative analysis, not an official grenke publication.
 

@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # Weekdays 15:30 UTC (16:30 Dublin in winter, 17:30 in summer), after the ECB publishes its rates
-    - cron: "30 15 * * 1-5"
+    # Days 1-4 of each month at 06:30 UTC; the job only runs on the first working day (Mon-Fri) of the month
+    - cron: "30 6 1-4 * *"
   workflow_dispatch: {}
 
 permissions:
@@ -24,25 +24,46 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - name: First working day of the month?
+        id: gate
+        run: |
+          go=yes
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            d=$(date -u +%-d); w=$(date -u +%u)
+            # weekday, and no earlier weekday this month (1st, or Monday the 2nd/3rd)
+            if [ "$w" -gt 5 ] || { [ "$d" -gt 1 ] && [ "$w" -ne 1 ]; } || [ "$d" -gt 3 ]; then go=no; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"; echo "run: $go"
 
-      - name: Refresh bond and FX data
-        if: github.event_name != 'push'
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'yes'
+
+      - name: Refresh bond data and month-end FX
+        if: steps.gate.outputs.go == 'yes' && github.event_name != 'push'
         run: |
           pip install requests beautifulsoup4
           python scripts/update_data.py
 
+      - name: Rebuild shareable HTML
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          curl -sSfL https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js -o /tmp/d3.min.js
+          python scripts/build_share.py /tmp/d3.min.js
+
       - name: Save new data
-        if: github.event_name != 'push'
+        if: steps.gate.outputs.go == 'yes'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          git add data
+          git add data share
           git diff --cached --quiet || (git commit -m "Update bond data $(date -u +%F)" && git push)
 
       - uses: actions/configure-pages@v5
+        if: steps.gate.outputs.go == 'yes'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.gate.outputs.go == 'yes'
         with:
           path: .
       - id: deployment
+        if: steps.gate.outputs.go == 'yes'
         uses: actions/deploy-pages@v4

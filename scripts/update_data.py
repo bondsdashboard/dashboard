@@ -1,6 +1,6 @@
 """Refresh data/bonds.json from grenke.com and data/fx.json from the ECB.
 
-Run by the GitHub Action every weekday. It never overwrites good data with a
+Run by the GitHub Action once a month, on the first working day after month-end. It never overwrites good data with a
 broken read: if the page can't be parsed (or suddenly lists far fewer bonds),
 it exits with an error, the Action fails, and GitHub emails you.
 """
@@ -8,14 +8,14 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
 
 BONDS_URL = "https://www.grenke.com/en/investor-relations/debt-capital/issued-bonds/"
-ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
 DATA = Path(__file__).resolve().parent.parent / "data"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36",
@@ -127,9 +127,18 @@ def parse_bonds(lines):
     return out
 
 
-def parse_fx(xml_text, currencies):
+def month_end(today):
+    """Last calendar day of the month before `today`."""
+    return today.replace(day=1) - timedelta(days=1)
+
+
+def parse_fx(xml_text, currencies, cutoff):
+    """ECB rates of the last fixing on or before `cutoff` (the previous month-end)."""
     root = ET.fromstring(xml_text)
-    day = next(e for e in root.iter() if e.tag.endswith("Cube") and "time" in e.attrib)
+    days = [e for e in root.iter() if e.tag.endswith("Cube") and "time" in e.attrib and e.attrib["time"] <= cutoff.isoformat()]
+    if not days:
+        raise ValueError(f"ECB file has no fixing on or before {cutoff}")
+    day = max(days, key=lambda e: e.attrib["time"])
     rates = {e.attrib["currency"]: float(e.attrib["rate"]) for e in day if "currency" in e.attrib}
     missing = [c for c in currencies if c != "EUR" and c not in rates]
     if missing:
@@ -170,7 +179,7 @@ def main():
         print(f"No change in {len(bonds)} bonds.")
 
     currencies = ["EUR"] + sorted({b["currency"] for b in bonds} - {"EUR"})
-    fx = parse_fx(requests.get(ECB_URL, headers=HEADERS, timeout=60).text, currencies)
+    fx = parse_fx(requests.get(ECB_URL, headers=HEADERS, timeout=60).text, currencies, month_end(date.today()))
     (DATA / "fx.json").write_text(json.dumps(fx, indent=1) + "\n", encoding="utf-8")
     print("FX", fx[0]["rate_date"], {f["currency"]: f["per_eur"] for f in fx})
 

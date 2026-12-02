@@ -116,7 +116,10 @@ window.dash = (() => {
     run(); notify();
     const m = store.meta && store.meta.status === 'ok' ? store.meta.data : null;
     const el = document.getElementById('site-updated');
-    if (el && m && m.checked_at) el.textContent = 'Live data · checked ' + new Date(m.checked_at).toLocaleString('en-IE', { dateStyle: 'medium', timeStyle: 'short' });
+    if (el && m && m.checked_at) {
+      const f = store.fx && store.fx.status === 'ok' && store.fx.data[0] ? store.fx.data[0].rate_date : null;
+      el.textContent = (window.__GB_OFFLINE__ ? 'Offline copy · ' : '') + 'Updated ' + new Date(m.checked_at).toLocaleDateString('en-IE', { dateStyle: 'medium' }) + (f ? ' · FX at month-end ' + new Date(f).toLocaleDateString('en-IE', { dateStyle: 'medium' }) : '');
+    }
   });
   let t;
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(notify, 150); });
