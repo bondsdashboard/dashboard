@@ -49,6 +49,9 @@ def main():
     geo = (ROOT / "d3geo.js").read_text(encoding="utf-8")
     embed = {k: json.loads((ROOT / "data" / f"{k}.json").read_text(encoding="utf-8")) for k in ("bonds", "fx", "meta", "world")}
 
+    # the emailed file can't be installed or use offline caching: drop the app tags
+    if page.count("<!--app-->") == 1:
+        page = page[:page.index("<!--app-->")] + page[page.index("<!--/app-->") + len("<!--/app-->"):]
     for old, new in [
         (D3_TAG, "<script>" + safe(d3) + "</script>\n<script>window.__GB_REMOTE__ = " + json.dumps(REMOTE)
          + ";\nwindow.__GB_EMBED__ = " + safe(json.dumps(embed, ensure_ascii=False, separators=(",", ":"))) + ";</script>"),

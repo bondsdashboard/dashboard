@@ -16,6 +16,10 @@ It then rebuilds `share/grenke-issued-bonds.html` (`scripts/build_share.py`), a 
 
 To refresh and republish by hand: **Actions → Update data and publish site → Run workflow** (a manual run always runs and still uses the previous month-end FX).
 
+## Install as an app
+
+The site is installable: on a phone, open it and choose **Add to Home Screen** (Safari: Share → Add to Home Screen; Chrome: ⋮ → Add to Home screen / Install app); on a computer, use the install icon in Chrome's or Edge's address bar. It then opens in its own window and works offline with the last data it loaded (`manifest.webmanifest`, `sw.js`, `icons/`).
+
 ## Files
 
 | Path | What it is |
